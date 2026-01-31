@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Mask Detection System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: #1a1a2e;
+            color: white;
+            padding: 20px;
+        }
+        h2 { color: #00d2ff; }
+        #webcam-container {
+            margin: 20px auto;
+            border: 4px solid #00d2ff;
+            border-radius: 15px;
+            width: max-content;
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.5);
+            overflow: hidden;
+        }
+        .btn-start {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(45deg, #00d2ff, #3a7bd5);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            transition: 0.3s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+        .btn-start:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(0, 210, 255, 0.4); }
+        
+        #label-container {
+            margin-top: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        .label-row { width: 350px; background: rgba(255, 255, 255, 0.1); padding: 15px; border-radius: 10px; }
+        .label-text { margin-bottom: 8px; font-size: 1.2rem; font-weight: bold; }
+        
+        .progress-bg { background-color: #333; border-radius: 20px; height: 12px; width: 100%; overflow: hidden; }
+        .progress-bar { height: 100%; width: 0%; transition: width 0.2s ease-out; }
+        
+        /* สลับสีให้ตรงกับ Logic ใหม่ */
+        .color-no-mask { background: #f44336; } /* แดง */
+        .color-mask { background: #4caf50; }    /* เขียว */
+    </style>
+</head>
+<body>
+
+    <h2>🤖 AI แสกนหน้ากากอนามัย</h2>
+    <p>ระบบตรวจสอบการสวมใส่หน้ากากอนามัย (แก้ไขการสลับคลาส)</p>
+    
+    <button class="btn-start" type="button" onclick="init()">เริ่มระบบตรวจสอบ</button>
+
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <script type="text/javascript">
+        const URL = "https://teachablemachine.withgoogle.com/models/vr2LkgV7N/";
+
+        let model, webcam, labelContainer, maxPredictions;
+
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+
+            try {
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+
+                const flip = true;
+                webcam = new tmImage.Webcam(400, 400, flip);
+                
+                await webcam.setup();
+                await webcam.play();
+                window.requestAnimationFrame(loop);
+
+                document.getElementById("webcam-container").innerHTML = "";
+                document.getElementById("webcam-container").appendChild(webcam.canvas);
+                
+                labelContainer = document.getElementById("label-container");
+                labelContainer.innerHTML = "";
+                
+                for (let i = 0; i < maxPredictions; i++) {
+                    // แก้ไข Logic การแสดงชื่อตรงนี้ (สลับ 0 กับ 1)
+                    let displayName = (i === 0) ? "ไม่ใส่หน้ากากอนามัย" : "ใส่หน้ากากอนามัย";
+                    let barColor = (i === 0) ? "color-no-mask" : "color-mask";
+
+                    labelContainer.innerHTML += `
+                        <div class="label-row">
+                            <div class="label-text" id="text-${i}">${displayName} : 0%</div>
+                            <div class="progress-bg">
+                                <div id="bar-${i}" class="progress-bar ${barColor}"></div>
+                            </div>
+                        </div>`;
+                }
+            } catch (e) {
+                console.error(e);
+                alert("เกิดข้อผิดพลาดในการโหลดโมเดลหรือกล้อง");
+            }
+        }
+
+        async function loop() {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+            for (let i = 0; i < maxPredictions; i++) {
+                const probability = (prediction[i].probability * 100).toFixed(0);
+                
+                // แก้ไข Logic การแสดงชื่อในฟังก์ชัน Predict ให้ตรงกัน
+                const customName = (i === 0) ? "ไม่ใส่หน้ากากอนามัย" : "ใส่หน้ากากอนามัย";
+                
+                if(document.getElementById("text-" + i)) {
+                    document.getElementById("text-" + i).innerText = `${customName} : ${probability}%`;
+                    document.getElementById("bar-" + i).style.width = probability + "%";
+                }
+            }
+        }
+    </script>
+</body>
+</html>
